@@ -7,8 +7,16 @@ import { store } from './store.ts';
 import { HttpError } from './http.ts';
 
 // Чтение уже работает. Параметр url понадобится только для бонуса Д1.
-export async function listBookings(_url: URL): Promise<Booking[]> {
-  return store.list();
+export async function listBookings(url: URL): Promise<Booking[]> {
+  const slots = url.searchParams.getAll('slot');
+  if (slots.length === 0) return store.list();
+
+  const [slot] = slots;
+  if (slots.length !== 1 || !isBookingSlot(slot)) {
+    throw new HttpError(400, 'INVALID_FILTER', 'Укажите один допустимый сеанс.');
+  }
+  const bookings = await store.list();
+  return bookings.filter((booking) => booking.slot === slot);
 }
 
 // HW-Б2: создание заявки. Тело запроса — недоверенный unknown.
