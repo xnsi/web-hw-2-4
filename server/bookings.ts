@@ -35,6 +35,16 @@ export async function createBooking(body: unknown): Promise<Booking> {
 }
 
 // HW-Б3: отмена заявки и повтор отмены.
-export async function cancelBooking(_id: string, _body: unknown): Promise<Booking> {
-  throw new HttpError(501, 'NOT_IMPLEMENTED', 'Отмена заявки пока не реализована.');
+export async function cancelBooking(id: string, body: unknown): Promise<Booking> {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)
+    || !('status' in body) || body.status !== 'cancelled') {
+    throw new HttpError(400, 'INVALID_CANCEL', 'Для отмены укажите статус cancelled.');
+  }
+
+  return store.edit((draft) => {
+    const booking = draft.find((row) => row.id === id);
+    if (!booking) throw new HttpError(404, 'NOT_FOUND', 'Заявка не найдена.');
+    booking.status = 'cancelled';
+    return booking;
+  });
 }
