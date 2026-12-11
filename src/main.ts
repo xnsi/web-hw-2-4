@@ -1,5 +1,6 @@
 import './style.css';
 import logoUrl from './workshop.svg';
+import { getFreeSeats } from '../shared/availability.ts';
 import type { Booking } from '../shared/booking.ts';
 import { SLOT_CAPACITY } from '../shared/slots.ts';
 import { getBookings } from './api.ts';
@@ -44,8 +45,8 @@ function render(): void {
     list.append(card);
   }
   // HW-Б1: покажите свободные места обоих сеансов через shared/availability.ts.
-  freeMorning.textContent = '—';
-  freeEvening.textContent = '—';
+  freeMorning.textContent = String(getFreeSeats(bookings, 'morning'));
+  freeEvening.textContent = String(getFreeSeats(bookings, 'evening'));
 }
 
 function setBusy(value: boolean): void {
