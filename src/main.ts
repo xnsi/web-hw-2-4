@@ -4,7 +4,7 @@ import { getFreeSeats } from '../shared/availability.ts';
 import type { Booking, BookingInput } from '../shared/booking.ts';
 import { isBookingSlot } from '../shared/booking.ts';
 import { MAX_SEATS_PER_BOOKING, SLOT_CAPACITY } from '../shared/slots.ts';
-import { cancelBooking, createBooking, getBookings } from './api.ts';
+import { ApiError, cancelBooking, createBooking, getBookings } from './api.ts';
 import { BookingCard } from './components/booking-card.ts';
 
 function find<T extends Element>(selector: string): T {
@@ -27,6 +27,7 @@ find<HTMLSpanElement>('#capacity-evening').textContent = String(SLOT_CAPACITY.ev
 
 // Последние полученные данные сервера. При отказе они остаются на странице.
 let bookings: Booking[] = [];
+let hasBookingList = false;
 let busy = false;
 
 function reason(error: unknown): string {
@@ -62,6 +63,7 @@ async function loadBookings(): Promise<void> {
   show('Загружаем заявки…');
   try {
     bookings = await getBookings();
+    hasBookingList = true;
     render();
     show(`Заявок: ${bookings.length}.`);
   } catch (error) {
@@ -86,6 +88,10 @@ async function submitBooking(): Promise<void> {
     return;
   }
   const input: BookingInput = { name, seats, slot };
+  if (hasBookingList && seats > getFreeSeats(bookings, slot)) {
+    show('На выбранный сеанс не хватает свободных мест.', true);
+    return;
+  }
 
   setBusy(true);
   try {
@@ -95,6 +101,15 @@ async function submitBooking(): Promise<void> {
     show('Заявка создана.');
   } catch (error) {
     show(`Не удалось создать заявку. ${reason(error)}`, true);
+    if (error instanceof ApiError && error.status === 409 && error.code === 'NOT_ENOUGH_SEATS') {
+      try {
+        bookings = await getBookings();
+        hasBookingList = true;
+        render();
+      } catch (reloadError) {
+        show(`${reason(error)} Не удалось обновить список. ${reason(reloadError)}`, true);
+      }
+    }
   } finally {
     setBusy(false);
   }
