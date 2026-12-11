@@ -1,8 +1,10 @@
 import './style.css';
 import logoUrl from './workshop.svg';
-import type { Booking } from '../shared/booking.ts';
-import { SLOT_CAPACITY } from '../shared/slots.ts';
-import { getBookings } from './api.ts';
+import { getFreeSeats } from '../shared/availability.ts';
+import type { Booking, BookingInput } from '../shared/booking.ts';
+import { isBookingSlot } from '../shared/booking.ts';
+import { MAX_SEATS_PER_BOOKING, SLOT_CAPACITY } from '../shared/slots.ts';
+import { ApiError, cancelBooking, createBooking, getBookings } from './api.ts';
 import { BookingCard } from './components/booking-card.ts';
 
 function find<T extends Element>(selector: string): T {
@@ -25,6 +27,7 @@ find<HTMLSpanElement>('#capacity-evening').textContent = String(SLOT_CAPACITY.ev
 
 // Последние полученные данные сервера. При отказе они остаются на странице.
 let bookings: Booking[] = [];
+let hasBookingList = false;
 let busy = false;
 
 function reason(error: unknown): string {
@@ -44,8 +47,8 @@ function render(): void {
     list.append(card);
   }
   // HW-Б1: покажите свободные места обоих сеансов через shared/availability.ts.
-  freeMorning.textContent = '—';
-  freeEvening.textContent = '—';
+  freeMorning.textContent = String(getFreeSeats(bookings, 'morning'));
+  freeEvening.textContent = String(getFreeSeats(bookings, 'evening'));
 }
 
 function setBusy(value: boolean): void {
@@ -60,6 +63,7 @@ async function loadBookings(): Promise<void> {
   show('Загружаем заявки…');
   try {
     bookings = await getBookings();
+    hasBookingList = true;
     render();
     show(`Заявок: ${bookings.length}.`);
   } catch (error) {
@@ -71,18 +75,73 @@ async function loadBookings(): Promise<void> {
 
 // HW-Б4: прочитать форму, отправить POST, обновить список и форму.
 async function submitBooking(): Promise<void> {
-  show('Создание заявки ещё не подключено. Требования — в assignment.md.', true);
+  if (busy) return;
+  const data = new FormData(form);
+  const rawName = data.get('name');
+  const rawSeats = data.get('seats');
+  const slot = data.get('slot');
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
+  const seats = typeof rawSeats === 'string' ? Number(rawSeats) : NaN;
+  if (!name || !Number.isInteger(seats) || seats < 1 || seats > MAX_SEATS_PER_BOOKING
+    || !isBookingSlot(slot)) {
+    show('Проверьте имя, число участников и сеанс.', true);
+    return;
+  }
+  const input: BookingInput = { name, seats, slot };
+  if (hasBookingList && seats > getFreeSeats(bookings, slot)) {
+    show('На выбранный сеанс не хватает свободных мест.', true);
+    return;
+  }
+
+  setBusy(true);
+  try {
+    bookings.push(await createBooking(input));
+    render();
+    form.reset();
+    show('Заявка создана.');
+  } catch (error) {
+    show(`Не удалось создать заявку. ${reason(error)}`, true);
+    if (error instanceof ApiError && error.status === 409 && error.code === 'NOT_ENOUGH_SEATS') {
+      try {
+        bookings = await getBookings();
+        hasBookingList = true;
+        render();
+      } catch (reloadError) {
+        show(`${reason(error)} Не удалось обновить список. ${reason(reloadError)}`, true);
+      }
+    }
+  } finally {
+    setBusy(false);
+  }
 }
 
 // HW-Б4: отправить PATCH по событию booking-cancel и обновить карточку.
-async function cancel(_id: string): Promise<void> {
-  show('Отмена ещё не подключена. Требования — в assignment.md.', true);
+async function cancel(id: string): Promise<void> {
+  if (busy) return;
+  setBusy(true);
+  try {
+    const updated = await cancelBooking(id);
+    bookings = bookings.map((booking) => booking.id === updated.id ? updated : booking);
+    render();
+    show('Заявка отменена.');
+  } catch (error) {
+    show(`Не удалось отменить заявку. ${reason(error)}`, true);
+  } finally {
+    setBusy(false);
+  }
 }
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
-  if (!busy) void submitBooking();
+  void submitBooking();
 });
 list.addEventListener('booking-refresh', () => { void loadBookings(); });
+list.addEventListener('booking-cancel', (event) => {
+  if (!(event instanceof CustomEvent)) return;
+  const detail: unknown = event.detail;
+  if (typeof detail === 'object' && detail !== null && 'id' in detail && typeof detail.id === 'string') {
+    void cancel(detail.id);
+  }
+});
 refresh.addEventListener('click', () => { void loadBookings(); });
 void loadBookings();
