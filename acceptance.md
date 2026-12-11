@@ -16,7 +16,7 @@ const send = (method, path, body) => fetch(path, {
 
 ## 0. Стартовый проект
 
-После `npm ci` запустите API и Vite. http://127.0.0.1:3005/api/bookings возвращает Анну (2, `morning`, `confirmed`) и Ивана (1, `evening`, `new`). Страница показывает две карточки, остаток «—». Кнопка «Записаться» сообщает, что создание ещё не подключено; прямые POST и PATCH отвечают 501. `npm run build` проходит уже в стартере.
+После `npm ci` запустите API и Vite. http://127.0.0.1:5001/api/bookings возвращает Анну (2, `morning`, `confirmed`) и Ивана (1, `evening`, `new`). Страница показывает две карточки, остаток «—». Кнопка «Записаться» сообщает, что создание ещё не подключено; прямые POST и PATCH отвечают 501. `npm run build` проходит уже в стартере.
 
 ## 1. Функции расчёта
 
@@ -86,7 +86,7 @@ console.log(countTakenSeats(rows, 'morning'), getFreeSeats(rows, 'morning'), get
 
 ## 5. Сборка
 
-После сброса. Временно добавьте в конец `shared/availability.ts` строку `export const broken: number = '1';`. `npm run build` останавливается на проверке типов (ошибка TS2322) до Vite. Верните код, выполните `npm run build`, затем `npm run preview` при работающем API. На http://127.0.0.1:4175 повторите первые три строки маршрута из раздела 2.
+После сброса. Временно добавьте в конец `shared/availability.ts` строку `export const broken: number = '1';`. `npm run build` останавливается на проверке типов (ошибка TS2322) до Vite. Верните код, выполните `npm run build`, затем `npm run preview` при работающем API. На http://127.0.0.1:5002 повторите первые три строки маршрута из раздела 2.
 
 ## 6. Д1: фильтр
 
